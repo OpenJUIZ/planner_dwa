@@ -2,8 +2,8 @@
 #   docker compose -f docker/compose.yml up
 # ブラウザで http://localhost:8004/ (DWA) と http://localhost:8000/ (シミュレータ) を開く。
 # AMCL もグローバルパスも無いので、planner_dwa は odom を自己位置とし、画面の「直線のパスを置く」で試す。
-# localization_amcl と planner_dijkstra も動かすときは、それらのサービスを足し、
-# DWA_POSE_SOURCE: amcl と DWA_BRIDGE_AMCL_URL・DWA_BRIDGE_PLANNER_URL を消す(イメージの既定がその名前のサービスを読む)
+# localization_amcl と planner_dijkstra も動かすときは、それらのサービスを足し、DWA_POSE_SOURCE: amcl にする
+# (どれも mobile_sim につなげば、amcl_pose と path のトピックは mobile_sim を通って planner_dwa に届く)
 services:
   mobile_sim:
     # 別のイメージは MOBILE_SIM_IMAGE で渡す
@@ -21,8 +21,6 @@ services:
     environment:
       MOBILE_SIM_URL: http://mobile_sim:8000
       DWA_POSE_SOURCE: odom
-      DWA_BRIDGE_AMCL_URL: ""
-      DWA_BRIDGE_PLANNER_URL: ""
     ports:
       - "8004:8004"
     restart: unless-stopped

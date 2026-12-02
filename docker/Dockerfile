@@ -4,7 +4,7 @@
 #
 # Rust のプラグインは C ABI なので、juiz は pip の juiz-cli をそのまま使う(版は Cargo.toml の juiz_sdk と揃える)。
 # mobile_sim のイメージは juiz run ではなく juiz -f で動くので、こちらも conf の HTTP の subsystem でつなぐ。
-ARG JUIZ_VERSION=0.3.7
+ARG JUIZ_VERSION=0.8.1
 
 # プラグインをビルドしてテストする
 FROM rust:1-bookworm AS build
@@ -35,8 +35,5 @@ WORKDIR /opt/planner_dwa
 ENV MOBILE_SIM_URL=http://mobile_sim:8000
 # 自己位置の元: amcl(localization_amcl と一緒に)か odom(mobile_sim だけで試す)
 ENV DWA_POSE_SOURCE=amcl
-# juiz#449 の回避(bridge)で読む localization_amcl と planner_dijkstra。空にすると読まない
-ENV DWA_BRIDGE_AMCL_URL=http://localization_amcl:8002
-ENV DWA_BRIDGE_PLANNER_URL=http://planner_dijkstra:8003
 EXPOSE 8004
 ENTRYPOINT ["planner_dwa-entrypoint"]

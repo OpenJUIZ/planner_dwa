@@ -9,8 +9,6 @@ use juiz_std_types::common::{Header, Time};
 use juiz_std_types::geometry::{Pose2DStamped, PoseStamped, Twist2D, Vector2};
 use juiz_std_types::sensor::LaserScan;
 
-use crate::bridge::{Bridge, BridgeConfig};
-
 /// 自己位置をどこから得るか
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PoseSource {
@@ -65,8 +63,6 @@ impl Default for NodeSettings {
     }
 }
 
-/// トピックが来なくなってから bridge の値を使うまでの時間 [s]
-const TOPIC_PRIORITY: f64 = 1.0;
 /// odom を覚えておく長さ [s](sim 時刻)
 const ODOM_HISTORY: f64 = 5.0;
 /// 画面に返す障害物の点・候補の軌道の点の数の上限
@@ -88,16 +84,10 @@ pub struct DwaNode {
     velocity: Option<Velocity>,
     map_to_odom: Option<Pose2>,
     amcl_pose: Option<Pose2DStamped>,
-    pose_at: Option<Instant>,
     scan: Option<LaserScan>,
     scan_at: Option<Instant>,
     laser_pose: Pose2,
-    path_at: Option<Instant>,
     path_message: String,
-    // ---- bridge ----
-    bridge: Option<Bridge>,
-    bridge_pose_seq: u64,
-    bridge_path_sig: Option<String>,
     // ---- 結果 ----
     last: Option<DwaOutput>,
     last_status: String,
@@ -112,11 +102,7 @@ pub struct DwaNode {
 }
 
 impl DwaNode {
-    pub fn new(
-        config: DwaConfig,
-        settings: NodeSettings,
-        bridge: Option<BridgeConfig>,
-    ) -> Result<Self, String> {
+    pub fn new(config: DwaConfig, settings: NodeSettings) -> Result<Self, String> {
         Ok(Self {
             planner: DwaPlanner::new(config)?,
             settings,
@@ -125,15 +111,10 @@ impl DwaNode {
             velocity: None,
             map_to_odom: None,
             amcl_pose: None,
-            pose_at: None,
             scan: None,
             scan_at: None,
             laser_pose: Pose2::default(),
-            path_at: None,
             path_message: String::new(),
-            bridge: bridge.map(Bridge::start),
-            bridge_pose_seq: 0,
-            bridge_path_sig: None,
             last: None,
             last_status: "idle".to_owned(),
             last_cmd: Velocity::ZERO,
@@ -155,11 +136,6 @@ impl DwaNode {
     /// planner_dijkstra の経路(`{ok, message, poses: [Pose2D], ...}`)、または `{poses: [...]}`。
     /// `ok: false` や空の poses ならパスを捨てて止まる
     pub fn set_path(&mut self, path: &Value) -> Result<(), String> {
-        self.path_at = Some(Instant::now());
-        self.apply_path(path)
-    }
-
-    fn apply_path(&mut self, path: &Value) -> Result<(), String> {
         let poses = parse_path(path)?;
         let ok = path.get("ok").and_then(Value::as_bool).unwrap_or(true);
         self.path_message = path
@@ -196,7 +172,6 @@ impl DwaNode {
             })
             .collect();
         poses.last_mut().unwrap().theta = g.theta;
-        self.path_at = Some(Instant::now());
         self.path_message = "straight line (dwa_set_goal)".to_owned();
         self.path_count += 1;
         self.planner.set_path(poses);
@@ -211,11 +186,6 @@ impl DwaNode {
 
     /// 自己位置(map)。同じ時刻の odom との差を map→odom として覚える
     pub fn set_robot_pose(&mut self, pose: Pose2DStamped) {
-        self.pose_at = Some(Instant::now());
-        self.apply_pose(pose);
-    }
-
-    fn apply_pose(&mut self, pose: Pose2DStamped) {
         let stamp = to_sec(&pose.header.stamp);
         let p = to_pose2(&pose.pose);
         if let Some(o) = self.odom_near(stamp) {
@@ -287,7 +257,6 @@ impl DwaNode {
     pub fn compute(&mut self) -> Twist2D {
         let now = Instant::now();
         let t0 = Instant::now();
-        self.poll_bridge(now);
         self.count += 1;
         let cmd = match self.compute_inner(now) {
             Ok(out) => {
@@ -365,39 +334,6 @@ impl DwaNode {
         }
     }
 
-    /// トピックが来ていないときだけ、bridge が読んだ値を使う
-    fn poll_bridge(&mut self, now: Instant) {
-        let Some(bridge) = &self.bridge else { return };
-        let inbox = bridge.inbox();
-        let quiet =
-            |at: Option<Instant>| at.is_none_or(|t| (now - t).as_secs_f64() > TOPIC_PRIORITY);
-        if quiet(self.pose_at) {
-            if let Some((seq, v)) = inbox.pose {
-                if seq != self.bridge_pose_seq {
-                    self.bridge_pose_seq = seq;
-                    if let Ok(p) = <Pose2DStamped as juiz_sdk::types::JuizType>::from_value(&v) {
-                        self.apply_pose(p);
-                    }
-                }
-            }
-        }
-        if quiet(self.path_at) {
-            if let Some((_, v)) = inbox.path {
-                // planner_get_path は同じ経路を返し続けるので、変わったときだけ使う(cancel したものを戻さない)
-                let sig = path_signature(&v);
-                if self.bridge_path_sig.as_deref() != Some(sig.as_str()) {
-                    let first = self.bridge_path_sig.is_none();
-                    self.bridge_path_sig = Some(sig);
-                    // 起動前に求めた古い経路(または「まだ無い」)は走らない
-                    let planned = v.get("ok").and_then(Value::as_bool).unwrap_or(false);
-                    if !first || !planned {
-                        let _ = self.apply_path(&v);
-                    }
-                }
-            }
-        }
-    }
-
     // ---- 出力 ----
 
     /// manager 向けの短い状態(トピック dwa_status に出せる)
@@ -439,16 +375,6 @@ impl DwaNode {
                 "points": pts,
             })
         };
-        let bridge = self.bridge.as_ref().map(|b| {
-            let i = b.inbox();
-            json!({
-                "config": b.config.to_json(),
-                "amcl_error": i.amcl_error,
-                "planner_error": i.planner_error,
-                "has_pose": i.pose.is_some(),
-                "has_path": i.path.is_some(),
-            })
-        });
         json!({
             "status": self.last_status,
             "frame_id": self.settings.frame_id,
@@ -471,7 +397,6 @@ impl DwaNode {
             "candidates": out.map(|o| o.candidates.iter().map(|t| traj(t, 8)).collect::<Vec<_>>()).unwrap_or_default(),
             "obstacles": self.obstacles.iter().step_by(stride).map(|(x, y)| json!([x, y])).collect::<Vec<_>>(),
             "params": serde_json::to_value(self.planner.config()).unwrap_or(Value::Null),
-            "bridge": bridge,
             "compute_ms": self.compute_ms,
             "count": self.count,
         })
@@ -555,26 +480,6 @@ pub fn parse_path(path: &Value) -> Result<Vec<Pose2>, String> {
             }
         })
         .collect()
-}
-
-/// 経路が変わったかを見るための印(時刻・点の数・最後の点)
-fn path_signature(v: &Value) -> String {
-    let stamp = v.pointer("/header/stamp").cloned().unwrap_or(Value::Null);
-    let n = v
-        .get("poses")
-        .and_then(Value::as_array)
-        .map(|a| a.len())
-        .unwrap_or(0);
-    let last = v
-        .get("poses")
-        .and_then(Value::as_array)
-        .and_then(|a| a.last())
-        .cloned()
-        .unwrap_or(Value::Null);
-    format!(
-        "{stamp}|{n}|{last}|{}",
-        v.get("ok").cloned().unwrap_or(Value::Null)
-    )
 }
 
 /// scan の点を map 座標系に。`lidar` は map から見た LiDAR の姿勢
@@ -666,7 +571,7 @@ mod tests {
             pose_source: source,
             ..Default::default()
         };
-        DwaNode::new(cfg, settings, None).unwrap()
+        DwaNode::new(cfg, settings).unwrap()
     }
 
     fn scan(ranges: Vec<f32>) -> LaserScan {

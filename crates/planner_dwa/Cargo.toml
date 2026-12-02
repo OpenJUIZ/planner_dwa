@@ -14,5 +14,3 @@ crate-type = ["cdylib", "rlib"]
 juiz_sdk.workspace = true
 juiz_std_types.workspace = true
 dwa_core.workspace = true
-# juiz#449 の回避(bridge)で、ほかのアプリの HTTP ブローカーを呼ぶ。HTTP だけなので TLS は入れない
-ureq = { version = "2", default-features = false }

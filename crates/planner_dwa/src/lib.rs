@@ -17,7 +17,6 @@
 //! | `dwa_get_status` | なし | 短い状態(トピック dwa_status に出せる) |
 //! | `dwa_get_state` | なし | 画面用の状態 |
 
-pub mod bridge;
 pub mod node;
 
 use juiz_sdk::anyhow::anyhow;
@@ -42,7 +41,6 @@ pub fn build_node(
     sensor_timeout: Option<&Value>,
     require_scan: Option<&Value>,
     stuck_time: Option<&Value>,
-    bridge: Option<&Value>,
 ) -> Result<DwaNode, String> {
     let config: DwaConfig = match params {
         None | Some(Value::Null) => DwaConfig::default(),
@@ -84,8 +82,7 @@ pub fn build_node(
                 .ok_or_else(|| format!("stuck_time must be zero or a positive number, got {v}"))?
         }
     }
-    let bridge = bridge::BridgeConfig::from_value(bridge)?;
-    DwaNode::new(config, s, bridge)
+    DwaNode::new(config, s)
 }
 
 #[juiz_component_container(
@@ -102,7 +99,6 @@ pub fn build_node(
             sensor_timeout = "Stop when odom or scan is older than this [s] (default 1.0)"
             require_scan = "Do not move before a scan arrives (default true)"
             stuck_time = "Report the status stuck when following but not moving 5 cm for this time [s] (default 5, 0 disables)"
-            bridge = "Workaround for juiz#449: {amcl: <URL of localization_amcl>, planner: <URL of planner_dijkstra>, rate} to read amcl_get_pose and planner_get_path over HTTP"
         }
     }
 )]
@@ -115,7 +111,6 @@ fn dwa_planner(
     sensor_timeout: Option<Value>,
     require_scan: Option<Value>,
     stuck_time: Option<Value>,
-    bridge: Option<Value>,
 ) -> JuizResult<Box<DwaNode>> {
     let _ = name;
     let n = build_node(
@@ -125,7 +120,6 @@ fn dwa_planner(
         sensor_timeout.as_ref(),
         require_scan.as_ref(),
         stuck_time.as_ref(),
-        bridge.as_ref(),
     )
     .map_err(|e| anyhow!(err(e)))?;
     Ok(Box::new(n))

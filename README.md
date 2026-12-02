@@ -18,12 +18,12 @@ ROS の [dwa_local_planner](https://github.com/ros-planning/navigation/tree/noet
 
 ## 動かす
 
-juiz 0.3.7 以降と mobile_sim 0.3 系が要ります。
+juiz 0.8.1 以降と mobile_sim 0.3 系が要ります。
 
 ```sh
-pip install juiz-cli==0.3.7
+pip install juiz-cli==0.8.1
 juiz run mobile_sim-0.3.4.juizapp        # 先に mobile_sim を動かしておく(http://localhost:8000/)
-juiz run planner_dwa-0.1.5.juizapp       # 別の端末で
+juiz run planner_dwa-0.1.6.juizapp       # 別の端末で
 ```
 
 http://localhost:8004/ を開き、「直線のパスを置く」を押してから地図の上で目標を押して向きの方へドラッグすると、
@@ -49,12 +49,12 @@ juiz run planner_dwa-<version>.juizapp            # planner_dwa の機械で
 既定の app.conf は `pose_source: amcl` で、localization_amcl の `amcl_pose` が来るまでは止まっています(状態 `waiting_for_pose`)。
 AMCL 無しで試すときは app.conf の `pose_source` を `odom` にします(mobile_sim の odom は真の初期姿勢から始まります)。
 
-juiz 0.2.4 では、どのアプリも mobile_sim だけを subsystem にする形だと localization_amcl と planner_dijkstra のトピックが届きません
-([juiz#449](https://github.com/OpenJUIZ/juiz/issues/449))。その回避として、app.conf の `bridge` で
-localization_amcl(http://localhost:8002)と planner_dijkstra(http://localhost:8003)の `amcl_get_pose`・`planner_get_path` を HTTP で読みます。
+どのアプリも mobile_sim だけを subsystem にする形(星形)で、localization_amcl の `amcl_pose` と planner_dijkstra の `path` は mobile_sim を通って planner_dwa に届きます
+(juiz 0.2.8 で直った [juiz#449](https://github.com/OpenJUIZ/juiz/issues/449))。
 4 つ(mobile_sim・localization_amcl・planner_dijkstra・planner_dwa)を動かし、planner_dijkstra の画面で目標を置けば、ロボットがそこまで走ります。
+(0.1.5 までにあった、AMCL と planner_dijkstra を HTTP で読みに行く `bridge` は 0.1.6 で外しました。conf に残っていても使いません)
 
-navigation_manager の下で動かすときは bridge を `null` にし、トピックの名前を navigation_manager が出し直す名前(`nav/odom` など)に、
+navigation_manager の下で動かすときは、トピックの名前を navigation_manager が出し直す名前(`nav/odom` など)に、
 cmd_vel を `cmd_vel_dwa` にします。どれも app.conf の `subscribes`・`publishes` で変えられます。くわしくは [docs/plan.md](docs/plan.md#navigation_manager-の下で動かす)。
 
 ### Docker
@@ -70,8 +70,6 @@ mobile_sim(http://localhost:8000/)と planner_dwa(http://localhost:8004/)が一�
 | --- | --- | --- |
 | `MOBILE_SIM_URL` | `http://mobile_sim:8000` | つなぐ mobile_sim |
 | `DWA_POSE_SOURCE` | `amcl` | `amcl` か `odom` |
-| `DWA_BRIDGE_AMCL_URL` | `http://localization_amcl:8002` | bridge で読む localization_amcl(空にすると読まない) |
-| `DWA_BRIDGE_PLANNER_URL` | `http://planner_dijkstra:8003` | bridge で読む planner_dijkstra(空にすると読まない) |
 
 ### 開発
 
@@ -108,7 +106,7 @@ scripts/pack.sh                               # dist/ に .juizapp を作る
   `path_distance_bias`、`goal_distance_bias`、`occdist_scale`、`forward_point_distance`、`xy_goal_tolerance`、`yaw_goal_tolerance` など。書かないものは ROS の既定値)と、
   `robot_radius`、`inflation_radius`、`cost_scaling_factor`、`local_window`
 - `pose_source`(`amcl` か `odom`)、`frame_id`(既定 `map`)、`sensor_timeout`(odom・scan がこれより古ければ止まる、既定 1 s)、
-  `require_scan`(既定 true)、`stuck_time`(既定 5 s、0 で使わない)、`bridge`(上の juiz#449 の回避)
+  `require_scan`(既定 true)、`stuck_time`(既定 5 s、0 で使わない)
 
 app.conf の値は mobile_sim の既定のロボット(半径 0.2 m、加速度 1.0 m/s²・3.0 rad/s²)に合わせてあります。
 ROS の既定の `min_vel_theta: 0.4` だと、止まった状態から加速度の制限(3.0 × 0.1 s = 0.3 rad/s)のためにその場で回れないので 0.2 にしています。
