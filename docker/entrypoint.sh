@@ -1,8 +1,7 @@
 #!/bin/sh
 # mobile_sim が起動するのを待ってから planner_dwa を動かす。
 # app.conf の mobile_sim の subsystem を MOBILE_SIM_URL の HTTP に置き換え、pose_source を DWA_POSE_SOURCE にした conf を作り、juiz -f で動かす
-# (mobile_sim のイメージは juiz run で動いていないので、juiz run の depends の確かめは使えない)。
-# bridge の URL はプラグインが環境変数 DWA_BRIDGE_AMCL_URL・DWA_BRIDGE_PLANNER_URL から読む
+# (mobile_sim のイメージは juiz run で動いていないので、juiz run の depends の確かめは使えない)
 set -eu
 url="${MOBILE_SIM_URL:?MOBILE_SIM_URL を http://<host>:<port> の形で渡してください}"
 conf=/opt/planner_dwa/.docker.conf

@@ -68,7 +68,7 @@ ROS の [dwa_local_planner](https://github.com/ros-planning/navigation/tree/noet
 
 コンテナの引数: ROS dwa_local_planner の名前のパラメータ(`max_vel_x`、`acc_lim_theta`、`sim_time`、`vx_samples`、`path_distance_bias` など)、
 `robot_radius`、`inflation_radius`、`cost_scaling_factor`、`local_window`(パスを刈り込み局所ゴールを選ぶ窓の一辺 [m])、
-`pose_source`、`frame_id`、`sensor_timeout`、`require_scan`、`stuck_time`、`bridge`(下の「わかっている制約」)。
+`pose_source`、`frame_id`、`sensor_timeout`、`require_scan`、`stuck_time`。
 
 ## マイルストーン
 
@@ -93,7 +93,6 @@ planner_dwa の側で要るのは conf の書き換えだけで、コードは�
 
 - `subsystems` を消す(葉。mobile_sim は localization_amcl の下にあり、planner_dwa から直接つなぐと mobile_sim のマスターが 2 つになってトピックが navigation_manager に届かなくなる)。IPC ブローカー `planner_dwa` は残す
 - `juiz run` は juizapp.yaml の depends(mobile_sim)を subsystem に足してしまうので、パッケージを展開した conf を `juiz -f` で動かす
-- `bridge: null`
 - `subscribes` を navigation_manager が出し直す名前にする(例 `path: nav/path`、`pose: nav/amcl_pose`、`odom: nav/odom`、`scan: nav/scan`、`pose: nav/lidar_mount`)
 - `compute0` の `publishes` を `cmd_vel_dwa` にする(navigation_manager が `cmd_vel` に通す)
 - `get_status0` は `dwa_status` に出したまま(navigation_manager が立ち往生・到着を見る)
@@ -106,7 +105,7 @@ planner_dijkstra の初版はロボットの大きさを考えないので、部
 planner_dwa は scan の点から `robot_radius` 以内に入る軌道を捨てるので、そこで `no_trajectory` になってその場で回り、`stuck_time` 後に `stuck` を出す。
 planner_dijkstra にフットプリント(膨張)が入れば直る。それまでは目標を出入口から離して置くか、`robot_radius` を小さめにして試す。
 
-### 兄弟の System のトピックが届かない(OpenJUIZ/juiz#449)
+### 兄弟の System のトピックが届かなかった(OpenJUIZ/juiz#449、juiz 0.2.8 で解決)
 
 juiz のトピックは subsystem の木をたどって届く。どのアプリも mobile_sim を subsystem にする形(星形)では、
 mobile_sim のトピック(odom・scan・lidar_mount)は届き、planner_dwa の cmd_vel も mobile_sim に届くが、
@@ -114,9 +113,9 @@ localization_amcl の `amcl_pose` と planner_dijkstra の `path` は planner_dw
 (mobile_sim のマスターシステムは最後につないだ 1 つだけで、兄弟には転送しない)。
 planner_dwa が 3 つを全部 subsystem にすると輪になり、起動時の `topic_request_subscribe` が回り続けて止まる。
 
-juiz#449 が直るまでの回避として、`bridge` を設定すると planner_dwa が別スレッドで
-localization_amcl の `amcl_get_pose` と planner_dijkstra の `planner_get_path` を HTTP で読む(既定 5 Hz)。
-トピックが届いていればトピックを使い、1 秒以上届かないときだけ bridge の値を使う。#449 が直れば bridge は要らない。
+juiz#449 は juiz 0.2.8 で直った(輪は PR #476、星形は PR #482)。0.1.5 までは回避として `bridge` を設定すると planner_dwa が別スレッドで
+localization_amcl の `amcl_get_pose` と planner_dijkstra の `planner_get_path` を HTTP で読んでいたが、
+juiz 0.8.1 で星形のまま `amcl_pose`・`path` のトピックが届くことを確かめ、0.1.6 で外した。
 
 ## この先(別の issue)
 

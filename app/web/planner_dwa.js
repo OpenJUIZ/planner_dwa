@@ -210,12 +210,6 @@ function showState(st, truth) {
   const valid = st.candidates.filter((c) => c.valid).length;
   setText("s_cands", st.candidates.length ? `${valid} / ${st.candidates.length} が使える` : "-");
   setText("s_truth", fmtPose(truth));
-  if (st.bridge) {
-    const errs = [st.bridge.amcl_error && "AMCL に届かない", st.bridge.planner_error && "planner_dijkstra に届かない"].filter(Boolean);
-    setText("s_bridge", errs.length ? errs.join("、") : "読めている", errs.length ? "bad" : "good");
-  } else {
-    setText("s_bridge", "使っていない");
-  }
   setText("s_time", `${st.compute_ms.toFixed(1)} ms`);
 }
 

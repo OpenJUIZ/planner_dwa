@@ -1,13 +1,13 @@
 """mobile_sim と planner_dwa を IPC でつないで走らせ、DWA の追従を確かめる(M2 の結合テスト)
 
-planner_dwa は pose_source: odom(AMCL 無し)、bridge 無しで動かす。パス(トピック path)を与えて mobile_sim のロボットを走らせ、
+planner_dwa は pose_source: odom(AMCL 無し)で動かす。パス(トピック path)を与えて mobile_sim のロボットを走らせ、
 着くこと・ぶつからないこと(mobile_sim の bumper)・向きを合わせること・cancel で止まること・ok: false のパスで止まることを確かめる。
 
 使い方:
   scripts/dev_plugin.sh
   python3 scripts/integration_test.py --mobile-sim <mobile_sim のリポジトリ> [--juiz <juiz のパス>] [--ui SCREENSHOT]
     mobile_sim は app/plugins/<target>/ にプラグインを置いておく(mobile_sim の scripts/dev_plugin.sh)
-  python3 scripts/integration_test.py --mobile-sim-juizapp mobile_sim-0.3.4.juizapp --juizapp dist/planner_dwa-0.1.5.juizapp
+  python3 scripts/integration_test.py --mobile-sim-juizapp mobile_sim-0.3.4.juizapp --juizapp dist/planner_dwa-0.1.6.juizapp
     パッケージで動かす(ポートは mobile_sim 8000、planner_dwa 8004)
   python3 scripts/integration_test.py --sim-url http://localhost:8000 --dwa-url http://localhost:8004
     もう動いている mobile_sim と planner_dwa を試す(docker compose など。pose_source は odom にしておく)
@@ -30,11 +30,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# AMCL・planner_dijkstra 無しで試すので、自己位置は odom、bridge は使わない
+# AMCL・planner_dijkstra 無しで試すので、自己位置は odom
 CONF_OVERRIDES = [
     ('"pose_source": "amcl"', '"pose_source": "odom"'),
-    ('"amcl": "http://localhost:8002"', '"amcl": null'),
-    ('"planner": "http://localhost:8003"', '"planner": null'),
 ]
 
 
