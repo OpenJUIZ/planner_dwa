@@ -314,7 +314,7 @@ dependencies = [
 
 [[package]]
 name = "dwa_core"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -532,9 +532,9 @@ dependencies = [
 
 [[package]]
 name = "juiz_idl"
-version = "0.8.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3221d9607a017500f65a112a20d960b5e64526f5825c0aa5ee42b23c3fd0b5c7"
+checksum = "440ac2c64f26eccf752cae96e30cb65b544f3189296fcc6522fbe7094fc03a18"
 dependencies = [
  "base64",
  "clap",
@@ -546,9 +546,9 @@ dependencies = [
 
 [[package]]
 name = "juiz_macro"
-version = "0.8.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38b672018c926e8bdc5c07992df7b881a7ce1ed873c92fbffcf5cce4af585e18"
+checksum = "c4f368a517b17347795e78ed0b9bf0955e9746f27c4c72e9b20bbea4a79dbbe6"
 dependencies = [
  "anyhow",
  "litrs",
@@ -560,9 +560,9 @@ dependencies = [
 
 [[package]]
 name = "juiz_sdk"
-version = "0.8.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e41a6662f055d775e13fa17920a499dbeae136455b206b48e2c58081a6ad31c2"
+checksum = "ece206619b10eb1373519d7fd3374e352598fdb912f31d764cc6f33fe46a5939"
 dependencies = [
  "anyhow",
  "base64",
@@ -581,9 +581,9 @@ dependencies = [
 
 [[package]]
 name = "juiz_std_types"
-version = "0.8.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd930dcca67babec0ae36b1679230d20d82fc9a5438a8a6484a2b5d7f755fdf3"
+checksum = "ad8a1adc71e003f4c7efcdc7bbd6f4f2152b20a2b4614db47ecb9f11f372306a"
 dependencies = [
  "juiz_idl",
  "juiz_sdk",
@@ -591,9 +591,9 @@ dependencies = [
 
 [[package]]
 name = "juiz_types"
-version = "0.8.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97a62c95e724ea792faa515fe05d0b130577e3276345cd45974ba8a51dcea489"
+checksum = "d7c7ce4dbff101840b2114b69f9c8ac722e508b86ed446d1949169412b7754f1"
 dependencies = [
  "base64",
  "regex",
@@ -713,7 +713,7 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "planner_dwa"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "dwa_core",
  "juiz_sdk",
